@@ -116,28 +116,21 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      - name: Build installable debug APK
-        run: flutter build apk --debug
+      - name: Build obfuscated release APKs for each Android ABI
+        run: |
+          flutter build apk --release --split-per-abi --obfuscate \
+            --split-debug-info=build/symbols/apk
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build obfuscated Google Play App Bundle
+        run: |
+          flutter build appbundle --release --obfuscate \
+            --split-debug-info=build/symbols/appbundle
 
-      - name: Build release Android App Bundle
-        run: flutter build appbundle --release
-
-      - name: Upload debug APK for phone testing
+      - name: Upload ABI-specific release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: jigsaw-puzzle-android-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: jigsaw-puzzle-android-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: jigsaw-puzzle-android-release-apks
+          path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -148,3 +141,11 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
+
+      - name: Archive private Dart obfuscation symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: jigsaw-puzzle-private-obfuscation-symbols
+          path: build/symbols/
+          if-no-files-found: error
+          retention-days: 90
