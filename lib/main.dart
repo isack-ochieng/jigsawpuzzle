@@ -5,6 +5,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -133,6 +135,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   int _elapsedSeconds = 0;
   bool _isLoading = false;
   bool _hasStarted = false;
+  bool _isHandlingSystemBack = false;
   Timer? _clock;
   _SavedPuzzle? _savedPuzzle;
 
@@ -161,6 +164,96 @@ class _PuzzleScreenState extends State<PuzzleScreen>
         _hasStarted &&
         _pieces.isNotEmpty) {
       _startClock();
+    }
+  }
+
+  Future<void> _handleSystemBack() async {
+    if (_isLoading || _isHandlingSystemBack) return;
+    _isHandlingSystemBack = true;
+
+    try {
+      // Back from a game returns to the home screen without discarding progress.
+      if (_sourceBytes != null) {
+        _clock?.cancel();
+        await _persistActivePuzzle();
+        if (!mounted) return;
+        setState(() => _sourceBytes = null);
+        return;
+      }
+
+      // On the home screen, require an explicit choice before closing the app.
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: _surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: const BoxDecoration(
+                    color: _lime,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.extension_rounded,
+                    color: _forest,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'A little more time?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Your puzzle will be right here when you return. Would you like to stay a little longer?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 13,
+                    height: 1.55,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Keep puzzling'),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  style: TextButton.styleFrom(foregroundColor: _muted),
+                  child: const Text('Exit app'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      if (shouldExit == true && mounted) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _isHandlingSystemBack = false;
     }
   }
 
@@ -729,7 +822,12 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: PopScope<Object?>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) unawaited(_handleSystemBack());
+        },
+        child: SafeArea(
         child: _isLoading
             ? const _LoadingScreen()
             : _sourceBytes == null
@@ -755,6 +853,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
                     onChangeDifficulty: _changeDifficulty,
                     onPlacePiece: _onPlacePiece,
                   ),
+        ),
       ),
     );
   }
@@ -1037,65 +1136,92 @@ class _HomeScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          const _BuiltByIOXFooter(),
+          const _AppCreditFooter(),
         ],
       ),
     );
   }
 }
 
-class _BuiltByIOXFooter extends StatelessWidget {
-  const _BuiltByIOXFooter();
+class _AppCreditFooter extends StatelessWidget {
+  const _AppCreditFooter();
+
+  Future<void> _openAuthorWebsite(BuildContext context) async {
+    final uri = Uri.parse('https://isack-ochieng.pages.dev');
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the author website.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the author website.')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Built by IOX Technologies',
+      container: true,
+      label: 'IOX Technologies. Isack Ochieng.',
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 38,
+            height: 38,
+            padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: _forest,
-              borderRadius: BorderRadius.circular(11),
+              color: const Color(0xFFE9EDE4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _line),
             ),
-            alignment: Alignment.center,
-            child: const Text(
-              'IOX',
-              style: TextStyle(
-                color: _lime,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.3,
-              ),
+            child: Image.asset(
+              'footer-image.png',
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              semanticLabel: 'Footprint symbol',
             ),
           ),
-          const SizedBox(width: 9),
-          const Column(
+          const SizedBox(width: 10),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'BUILT BY',
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 8,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.35,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
+              const Text(
                 'IOX Technologies',
                 style: TextStyle(
                   color: _ink,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
+                  letterSpacing: -0.15,
                 ),
+              ),
+              const SizedBox(height: 2),
+              TextButton(
+                onPressed: () => unawaited(_openAuthorWebsite(context)),
+                style: TextButton.styleFrom(
+                  foregroundColor: _forest,
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.underline,
+                    decorationColor: _forest,
+                  ),
+                ),
+                child: const Text('Isack Ochieng'),
               ),
             ],
           ),
@@ -1576,7 +1702,7 @@ class _PuzzleView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          const _BuiltByIOXFooter(),
+          const _AppCreditFooter(),
         ],
       ),
     );
