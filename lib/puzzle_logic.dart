@@ -106,6 +106,16 @@ List<PuzzleShape> generatePuzzleShapes(
   });
 }
 
+/// A piece belongs to one exact board coordinate, not merely to a matching
+/// neighbour. Occupied cells and every other coordinate must reject it.
+bool canPlacePieceAt({
+  required int pieceIndex,
+  required int targetIndex,
+  required bool occupied,
+}) {
+  return !occupied && pieceIndex == targetIndex;
+}
+
 List<int> shuffledPieceIndexes(int pieceCount, [Random? random]) {
   if (pieceCount < 0) {
     throw ArgumentError.value(pieceCount, 'pieceCount', 'Cannot be negative');
