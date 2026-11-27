@@ -1,0 +1,146 @@
+name: Prepare offline puzzle photo library
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prepare-puzzle-assets.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-assets:
+    name: Download and optimize licensed Unsplash photos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install image optimizer
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Download and optimize bundled puzzle photographs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/puzzles/originals assets/puzzles
+          download() {
+            local name="$1"
+            local photo_id="$2"
+            local url="https://images.unsplash.com/photo-${photo_id}?auto=format&fit=crop&crop=entropy&w=1100&h=825&q=82"
+            echo "Downloading ${name}"
+            curl --fail --location --silent --show-error --retry 3 --retry-delay 2 \
+              --user-agent "JigsawPuzzle/1.0 (offline photo library)" \
+              "${url}" --output "assets/puzzles/originals/${name}.jpg"
+            test -s "assets/puzzles/originals/${name}.jpg"
+          }
+
+          download alpine-dunes 1429081172764-c0ee67ab9afd
+          download lake-louise 1531764411937-45495415d84d
+          download lake-tekapo 1465056836041-7f43ac27dcb5
+          download alpine-mist 1769276883380-71e903f9f83c
+          download foggy-forest 1464039397811-476f652a343b
+          download tropical-shore 1775830150422-04fa4977378c
+          download forest-deer 1719336293415-27d07539eda2
+          download forest-waterfall 1715553179509-88f536acabcc
+          download desert-dunes 1656870679469-156e3c955489
+          download amboseli-elephants 1791716039489-4e5c910efb07
+          download mara-lion 1787931575701-88736d2d3938
+          download amboseli-giraffe 1738507957581-9c7cc9e3d550
+          download mara-zebra 1526319238109-524eecb9b913
+          download sea-turtle 1416138645715-930585fe4ce2
+          download reef-dolphins 1526849875464-471c91f5ecae
+          download mara-lion-field 1740927726070-26542d1a9b04
+
+      - name: Resize and compress photographs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps
+          import os
+
+          source_dir = Path("assets/puzzles/originals")
+          output_dir = Path("assets/puzzles")
+          total_before = 0
+          total_after = 0
+
+          for source in sorted(source_dir.glob("*.jpg")):
+              with Image.open(source) as image:
+                  total_before += source.stat().st_size
+                  image = ImageOps.exif_transpose(image).convert("RGB")
+                  image = ImageOps.fit(
+                      image,
+                      (960, 720),
+                      method=Image.Resampling.LANCZOS,
+                      centering=(0.5, 0.48),
+                  )
+                  target = output_dir / source.name
+                  image.save(
+                      target,
+                      "JPEG",
+                      quality=78,
+                      optimize=True,
+                      progressive=True,
+                      subsampling="4:2:0",
+                  )
+                  total_after += target.stat().st_size
+                  print(f"{target.name}: {target.stat().st_size:,} bytes")
+
+          print(f"Original downloads: {total_before:,} bytes")
+          print(f"Bundled photos: {total_after:,} bytes")
+          PY
+
+      - name: Add photographer credits
+        run: |
+          cat > assets/puzzles/ATTRIBUTION.md <<'EOF'
+          # Puzzle photo credits
+
+          All photographs below are downloaded from Unsplash and used under the
+          [Unsplash License](https://unsplash.com/license). Credits are included
+          as a courtesy to the photographers. Images are bundled locally so the
+          puzzle library works offline.
+
+          | In-app title | Photographer | Original photo |
+          |---|---|---|
+          | Alpine Dunes | Adriel Kloppenburg | https://unsplash.com/photos/landscape-photography-of-mountain-and-lake-EKIyHUrUHWU |
+          | Lake Louise | Ryan Stone | https://unsplash.com/photos/landscape-photography-of-lake-and-mountains-bXGUdxFeQUQ |
+          | Lake Tekapo | Tobias Keller | https://unsplash.com/photos/landscape-photography-of-lake-and-mountain-73F4pKoUkM0 |
+          | Alpine Mist | Macarena Ollarzú | https://unsplash.com/photos/mountain-landscape-with-evergreen-forest-and-a-lake-8o1f9gaUnUo |
+          | Foggy Forest | Guy Bowden | https://unsplash.com/photos/forest-and-mountain-partially-covered-with-fog-lVDnLUACI18 |
+          | Tropical Shore | Thomas Dorgler | https://unsplash.com/photos/tropical-beach-with-palm-trees-and-turquoise-ocean-waves-izZO0hd8vYo |
+          | Forest Deer | Mitch Botsford | https://unsplash.com/photos/a-deer-standing-in-the-middle-of-a-forest-E2SnzzhUGYE |
+          | Forest Waterfall | Luke Miller | https://unsplash.com/photos/a-waterfall-in-the-middle-of-a-forest-q3fmBK-gCV4 |
+          | Desert Dunes | Brian Wangenheim | https://unsplash.com/photos/a-desert-landscape-with-sand-dunes-0ZryeOcmx5o |
+          | Amboseli Elephants | Nk Ni | https://unsplash.com/photos/elephants-grazing-in-green-savanna-9WpS8UYPk0M |
+          | Mara Lion | Anushka Srivastav | https://unsplash.com/photos/male-lion-resting-in-grass-Cz9lG-dsqtw |
+          | Amboseli Giraffe | Sweder Breet | https://unsplash.com/photos/a-giraffe-is-walking-through-a-grassy-field-ytgG5UruTGQ |
+          | Mara Zebra | Ron Dauphin | https://unsplash.com/photos/zebra-in-savanna-UgidX4V13Gc |
+          | Sea Turtle | Tanguy Sauvin | https://unsplash.com/photos/sea-turtle-under-water-IBEXUZBmlXg |
+          | Reef Dolphins | Pascal van de Vendel | https://unsplash.com/photos/dolphin-swimming-under-water-HLGejFzm77Y |
+          | Mara Lion Field | Simone Dinoia | https://unsplash.com/photos/a-lion-standing-in-the-middle-of-a-field-x_JNkx_SY9Y |
+          EOF
+
+      - name: Remove full-resolution temporary downloads
+        run: rm -rf assets/puzzles/originals
+
+      - name: Commit optimized photo library to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/puzzles
+          if git diff --cached --quiet; then
+            echo "No photo asset changes to commit."
+            exit 0
+          fi
+          git commit -m "Add optimized offline puzzle photo library"
+          git push origin HEAD:main
