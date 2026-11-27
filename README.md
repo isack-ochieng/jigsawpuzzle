@@ -54,7 +54,7 @@ Do not commit a keystore or `android/key.properties`. To enable signed release b
 
 The workflow decodes the keystore only on the ephemeral GitHub runner and writes a temporary `android/key.properties`. When the secrets are absent, the debug APK and unsigned release candidates can still be built.
 
-**Before the first Play Store submission:** replace the current placeholder Android application ID, `tech.iox.jigsawpuzzle`, with the permanent unique package ID chosen for the Play listing. Do this before publishing; future updates must keep the same application ID.
+**Permanent Android application ID:** `tech.iox.jigsawpuzzle`. This identifier is now set in the Android Gradle namespace, application ID, and Kotlin entry-point package. Keep it unchanged for all future Play Store updates.
 
 ## Project structure
 
