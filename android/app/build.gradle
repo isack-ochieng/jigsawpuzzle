@@ -10,7 +10,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace "com.example.jigsaw_puzzle"
+    namespace "tech.iox.jigsawpuzzle"
     compileSdk 36
 
     compileOptions {
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.example.jigsaw_puzzle"
+        applicationId "tech.iox.jigsawpuzzle"
         minSdk 21
         targetSdk 36
         versionCode flutter.versionCode
