@@ -80,6 +80,34 @@ void main() {
     });
   });
 
+  group('piece placement', () {
+    test('accepts a piece only in its exact target cell', () {
+      expect(
+        canPlacePieceAt(pieceIndex: 0, targetIndex: 0, occupied: false),
+        isTrue,
+      );
+      expect(
+        canPlacePieceAt(pieceIndex: 24, targetIndex: 24, occupied: false),
+        isTrue,
+      );
+      expect(
+        canPlacePieceAt(pieceIndex: 0, targetIndex: 24, occupied: false),
+        isFalse,
+      );
+      expect(
+        canPlacePieceAt(pieceIndex: 24, targetIndex: 0, occupied: false),
+        isFalse,
+      );
+    });
+
+    test('rejects an exact match when the target is already occupied', () {
+      expect(
+        canPlacePieceAt(pieceIndex: 5, targetIndex: 5, occupied: true),
+        isFalse,
+      );
+    });
+  });
+
   test('shuffled indexes preserve every puzzle position', () {
     final indexes = shuffledPieceIndexes(25, Random(42));
 
