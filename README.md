@@ -6,7 +6,7 @@ A free, offline-first Flutter jigsaw puzzle game for Android and iOS. Turn perso
 
 - **Real jigsaw geometry:** Interlocking tabs and sockets with matching neighbouring edges.
 - **Your own photos:** Choose an image from the device photo library.
-- **A small offline collection:** Four original illustrated scenes are included in the app and work without downloading content.
+- **A curated offline collection:** 16 optimized nature and wildlife photographs are included in the app and work without an internet connection.
 - **Three challenges:** Easy (9 pieces), Medium (16 pieces), and Hard (25 pieces).
 - **Picture hint:** Preview the complete image while solving.
 - **Game stats:** Track elapsed time, moves, remaining pieces, and completion progress.
@@ -35,13 +35,13 @@ The active photo is stored in the app's private documents directory. Puzzle dime
 
 No Android SDK is needed on a developer's computer to produce Android builds. Every push to `main`, pull request, or manual workflow dispatch runs the Flutter checks and then builds:
 
-- A debug APK for direct device testing.
-- A release APK.
+- ABI-specific release APKs for ARM32, ARM64, and x86-64 devices.
 - A Google Play Android App Bundle (`.aab`).
+- A private obfuscation-symbol archive for crash deobfuscation.
 
 Open the repository's **Actions** tab, select **Flutter checks and Android builds**, open a successful run, and download the artifacts at the bottom of the run summary.
 
-The debug APK is signed with the standard debug key and is suitable for installation and testing. The release APK and App Bundle are unsigned until the Play upload key is configured.
+The release APKs and App Bundle are obfuscated. The APK downloads are split by CPU architecture so a device does not carry native libraries for other architectures. They remain unsigned until the Play upload key is configured. Use the ARM64 APK for most modern Android phones.
 
 ### Play signing
 
@@ -61,9 +61,28 @@ The workflow decodes the keystore only on the ephemeral GitHub runner and writes
 - `lib/main.dart` — game flow, UI, photo selection, timer, and local save/restore.
 - `lib/puzzle_logic.dart` — puzzle dimensions and deterministic complementary edge generation.
 - `lib/jigsaw_piece.dart` — piece clipping paths and board-slot painting.
-- `lib/puzzle_library.dart` — original vector artwork and the built-in puzzle collection.
+- `lib/puzzle_library.dart` — the offline photo library and category-filtered gallery.
 - `test/puzzle_logic_test.dart` — puzzle dimension and edge-geometry tests.
 
 ## Project values
 
 Jigsaw Puzzle is intended as a small gift: free to play, with no ads and no paid features.
+
+
+## Android size and obfuscation
+
+Production builds use Flutter's `--obfuscate` and `--split-debug-info` options. The matching Dart symbols are uploaded as a separate private GitHub Actions artifact named `jigsaw-puzzle-private-obfuscation-symbols`. Keep that archive for every published version; do not ship it to users or commit it to the repository.
+
+To symbolicate an obfuscated Flutter stack trace, save the crash trace to a text file and run:
+
+```sh
+flutter symbolize \
+  -i crash.txt \
+  -d path/to/app.android-arm64.symbols
+```
+
+APK artifacts are built with `--split-per-abi`. The Play Store upload should use the AAB; Google Play generates device-specific APKs from it. Debug builds are intentionally not published as downloadable release artifacts because debug packages are substantially larger.
+
+## Offline photo credits
+
+The bundled photographs and their Unsplash photographer credits are listed in [assets/puzzles/ATTRIBUTION.md](assets/puzzles/ATTRIBUTION.md). The image files are resized to 960 × 720 and compressed for offline use.
