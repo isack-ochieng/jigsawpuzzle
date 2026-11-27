@@ -1036,6 +1036,69 @@ class _HomeScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 22),
+          const _BuiltByIOXFooter(),
+        ],
+      ),
+    );
+  }
+}
+
+class _BuiltByIOXFooter extends StatelessWidget {
+  const _BuiltByIOXFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Built by IOX Technologies',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: _forest,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            alignment: Alignment.center,
+            child: const Text(
+              'IOX',
+              style: TextStyle(
+                color: _lime,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+          const SizedBox(width: 9),
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'BUILT BY',
+                style: TextStyle(
+                  color: _muted,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.35,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'IOX Technologies',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1512,6 +1575,8 @@ class _PuzzleView extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 22),
+          const _BuiltByIOXFooter(),
         ],
       ),
     );
