@@ -1,11 +1,8 @@
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 const _ink = Color(0xFF1D3028);
 const _forest = Color(0xFF24483C);
-const _paper = Color(0xFFF6F3EC);
 const _surface = Color(0xFFFFFEFB);
 const _muted = Color(0xFF788078);
 const _line = Color(0xFFE7E3D9);
