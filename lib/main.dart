@@ -1017,9 +1017,66 @@ class _HomeScreen extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(17),
-              child: CustomPaint(
-                painter: PuzzleArtworkPainter(puzzleArtworks[0]),
-                child: const SizedBox(width: double.infinity, height: 205),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/puzzles/alpine-dunes.jpg',
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const ColoredBox(
+                        color: Color(0xFF526D68),
+                        child: Icon(
+                          Icons.landscape_rounded,
+                          color: Colors.white70,
+                          size: 54,
+                        ),
+                      );
+                    },
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.04),
+                          Colors.black.withValues(alpha: 0.52),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Positioned(
+                    left: 16,
+                    bottom: 15,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'A WORLD OF NATURE',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.6,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Find your quiet.',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
