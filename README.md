@@ -37,7 +37,7 @@ No Android SDK is needed on a developer's computer to produce Android builds. Ev
 
 - ABI-specific release APKs for ARM32, ARM64, and x86-64 devices.
 - A Google Play Android App Bundle (`.aab`).
-- A private obfuscation-symbol archive for crash deobfuscation.
+- A private Dart-symbol and Android R8 mapping archive for crash deobfuscation.
 
 Open the repository's **Actions** tab, select **Flutter checks and Android builds**, open a successful run, and download the artifacts at the bottom of the run summary.
 
@@ -71,9 +71,9 @@ Jigsaw Puzzle is intended as a small gift: free to play, with no ads and no paid
 
 ## Android size and obfuscation
 
-Production builds use Flutter's `--obfuscate` and `--split-debug-info` options. The matching Dart symbols are uploaded as a separate private GitHub Actions artifact named `jigsaw-puzzle-private-obfuscation-symbols`. Keep that archive for every published version; do not ship it to users or commit it to the repository.
+Production builds use Flutter's `--obfuscate` and `--split-debug-info` options. The matching Dart symbols and Android R8 `mapping.txt` file are uploaded as a separate private GitHub Actions artifact named `jigsaw-puzzle-private-obfuscation-symbols`. Keep that archive for every published version; do not ship it to users or commit it to the repository.
 
-To symbolicate an obfuscated Flutter stack trace, save the crash trace to a text file and run:
+To symbolicate an obfuscated Flutter stack trace, save the Dart crash trace to a text file and run:
 
 ```sh
 flutter symbolize \
