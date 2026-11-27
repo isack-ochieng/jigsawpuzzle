@@ -331,7 +331,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
       isScrollControlled: true,
       backgroundColor: _paper,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
       builder: (sheetContext) {
         return PuzzleLibrarySheet(
@@ -345,7 +345,7 @@ class _PuzzleScreenState extends State<PuzzleScreen>
     if (artwork == null || !mounted) return;
     setState(() => _isLoading = true);
     try {
-      final bytes = await renderPuzzleArtwork(artwork);
+      final bytes = await loadPuzzleArtwork(artwork);
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/jigsaw_active_image.dat');
       await file.writeAsBytes(bytes, flush: true);
@@ -560,24 +560,23 @@ class _PuzzleScreenState extends State<PuzzleScreen>
   }
 
   void _onPlacePiece(PuzzlePiece piece, int targetIndex) {
-    if (_pieces.isEmpty) return;
-
-    setState(() {
-      _moves++;
-      _hasStarted = true;
-    });
-    if (_clock == null || !_clock!.isActive) _startClock();
-
-    if (piece.index != targetIndex) {
-      _showMessage('Not quite. Look for the matching shape.');
-      unawaited(_persistActivePuzzle());
+    if (targetIndex < 0 || targetIndex >= _board.length) return;
+    if (!canPlacePieceAt(
+      pieceIndex: piece.index,
+      targetIndex: targetIndex,
+      occupied: _board[targetIndex] != null,
+    )) {
       return;
     }
 
     setState(() {
+      _moves++;
+      _hasStarted = true;
       _board[targetIndex] = piece;
       _pieces.removeWhere((candidate) => candidate.index == piece.index);
     });
+
+    if (_clock == null || !_clock!.isActive) _startClock();
 
     if (_pieces.isEmpty) {
       unawaited(_finishPuzzle());
@@ -1740,113 +1739,151 @@ class _PuzzleBoard extends StatefulWidget {
 }
 
 class _PuzzleBoardState extends State<_PuzzleBoard> {
-  final GlobalKey _boardKey = GlobalKey();
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      width: widget.width,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFE9EDE4),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFD8DFD3)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: PuzzleBoardPainter(
+                  columns: widget.columns,
+                  rows: widget.rows,
+                  shapes: widget.shapes,
+                  marginX: widget.marginX,
+                  marginY: widget.marginY,
+                  backgroundColor: const Color(0xFFE9EDE4),
+                  lineColor: const Color(0xFFB8C5B8),
+                ),
+              ),
+            ),
+            for (var index = 0; index < widget.pieces.length; index++)
+              if (widget.pieces[index] != null)
+                Positioned(
+                  left: widget.marginX +
+                      (index % widget.columns) * widget.cellWidth -
+                      widget.pieces[index]!.coreRect.left *
+                          (widget.cellWidth /
+                              widget.pieces[index]!.coreRect.width),
+                  top: widget.marginY +
+                      (index ~/ widget.columns) * widget.cellHeight -
+                      widget.pieces[index]!.coreRect.top *
+                          (widget.cellHeight /
+                              widget.pieces[index]!.coreRect.height),
+                  width: widget.cellWidth /
+                      widget.pieces[index]!.coreRect.width,
+                  height: widget.cellHeight /
+                      widget.pieces[index]!.coreRect.height,
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey('placed-$index'),
+                    tween: Tween<double>(begin: 0.82, end: 1),
+                    duration: const Duration(milliseconds: 210),
+                    curve: Curves.easeOutBack,
+                    builder: (context, scale, child) {
+                      return Transform.scale(
+                        scale: scale,
+                        child: child,
+                      );
+                    },
+                    child: JigsawPieceImage(
+                      bytes: widget.pieces[index]!.imageBytes,
+                      shape: widget.pieces[index]!.shape,
+                      coreRect: widget.pieces[index]!.coreRect,
+                    ),
+                  ),
+                ),
+            // Each board cell owns its own drop target. This avoids deriving a
+            // cell from the drag avatar's offset, which can shift across slots.
+            for (var index = 0; index < widget.pieces.length; index++)
+              Positioned(
+                left: widget.marginX +
+                    (index % widget.columns) * widget.cellWidth,
+                top: widget.marginY +
+                    (index ~/ widget.columns) * widget.cellHeight,
+                width: widget.cellWidth,
+                height: widget.cellHeight,
+                child: _PuzzleDropSlot(
+                  targetIndex: index,
+                  occupied: widget.pieces[index] != null,
+                  onPlacePiece: widget.onPlacePiece,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PuzzleDropSlot extends StatefulWidget {
+  const _PuzzleDropSlot({
+    required this.targetIndex,
+    required this.occupied,
+    required this.onPlacePiece,
+  });
+
+  final int targetIndex;
+  final bool occupied;
+  final void Function(PuzzlePiece piece, int targetIndex) onPlacePiece;
+
+  @override
+  State<_PuzzleDropSlot> createState() => _PuzzleDropSlotState();
+}
+
+class _PuzzleDropSlotState extends State<_PuzzleDropSlot> {
+  bool _hasHaptickedForCurrentHover = false;
+
+  bool _accepts(PuzzlePiece piece) {
+    return canPlacePieceAt(
+      pieceIndex: piece.index,
+      targetIndex: widget.targetIndex,
+      occupied: widget.occupied,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return DragTarget<PuzzlePiece>(
-      onWillAcceptWithDetails: (_) => true,
-      onAcceptWithDetails: (details) {
-        final renderObject = _boardKey.currentContext?.findRenderObject();
-        if (renderObject is! RenderBox) return;
-
-        final local = renderObject.globalToLocal(details.offset);
-        final column =
-            ((local.dx - widget.marginX) / widget.cellWidth).floor();
-        final row =
-            ((local.dy - widget.marginY) / widget.cellHeight).floor();
-
-        if (column < 0 ||
-            column >= widget.columns ||
-            row < 0 ||
-            row >= widget.rows) {
-          return;
+      onWillAcceptWithDetails: (details) {
+        final accepts = _accepts(details.data);
+        if (accepts && !_hasHaptickedForCurrentHover) {
+          _hasHaptickedForCurrentHover = true;
+          unawaited(HapticFeedback.selectionClick());
+        } else if (!accepts) {
+          _hasHaptickedForCurrentHover = false;
         }
-
-        final targetIndex = row * widget.columns + column;
-        if (widget.pieces[targetIndex] != null) return;
-        widget.onPlacePiece(details.data, targetIndex);
+        return accepts;
+      },
+      onLeave: (_) {
+        _hasHaptickedForCurrentHover = false;
+      },
+      onAcceptWithDetails: (details) {
+        _hasHaptickedForCurrentHover = false;
+        widget.onPlacePiece(details.data, widget.targetIndex);
       },
       builder: (context, candidates, rejected) {
+        final isTargeted = candidates.isNotEmpty;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: widget.width,
-          height: widget.height,
+          duration: const Duration(milliseconds: 110),
           decoration: BoxDecoration(
-            color: const Color(0xFFE9EDE4),
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(
-              color: candidates.isNotEmpty ? _forest : const Color(0xFFD8DFD3),
-              width: candidates.isNotEmpty ? 2 : 1,
-            ),
-          ),
-          child: ClipRRect(
-            key: _boardKey,
-            borderRadius: BorderRadius.circular(12),
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: PuzzleBoardPainter(
-                      columns: widget.columns,
-                      rows: widget.rows,
-                      shapes: widget.shapes,
-                      marginX: widget.marginX,
-                      marginY: widget.marginY,
-                      backgroundColor: const Color(0xFFE9EDE4),
-                      lineColor: const Color(0xFFB8C5B8),
-                    ),
-                  ),
-                ),
-                for (var index = 0; index < widget.pieces.length; index++)
-                  if (widget.pieces[index] != null)
-                    Positioned(
-                      left: widget.marginX +
-                          (index % widget.columns) * widget.cellWidth -
-                          widget.pieces[index]!.coreRect.left *
-                              (widget.cellWidth /
-                                  widget.pieces[index]!.coreRect.width),
-                      top: widget.marginY +
-                          (index ~/ widget.columns) * widget.cellHeight -
-                          widget.pieces[index]!.coreRect.top *
-                              (widget.cellHeight /
-                                  widget.pieces[index]!.coreRect.height),
-                      width: widget.cellWidth /
-                          widget.pieces[index]!.coreRect.width,
-                      height: widget.cellHeight /
-                          widget.pieces[index]!.coreRect.height,
-                      child: TweenAnimationBuilder<double>(
-                        key: ValueKey('placed-$index'),
-                        tween: Tween<double>(begin: 0.82, end: 1),
-                        duration: const Duration(milliseconds: 210),
-                        curve: Curves.easeOutBack,
-                        builder: (context, scale, child) {
-                          return Transform.scale(
-                            scale: scale,
-                            child: child,
-                          );
-                        },
-                        child: JigsawPieceImage(
-                          bytes: widget.pieces[index]!.imageBytes,
-                          shape: widget.pieces[index]!.shape,
-                          coreRect: widget.pieces[index]!.coreRect,
-                        ),
-                      ),
-                    ),
-                if (candidates.isNotEmpty)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: _lime.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            color: isTargeted
+                ? _lime.withValues(alpha: 0.38)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+            border: isTargeted
+                ? Border.all(color: _forest, width: 1.6)
+                : null,
           ),
         );
       },
