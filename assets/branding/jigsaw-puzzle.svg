@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-labelledby="title">
+  <title id="title">Jigsaw Puzzle app icon</title>
+  <rect width="108" height="108" rx="25" fill="#24483C"/>
+  <g transform="translate(6 6) scale(4)" fill="#D9ED9A">
+    <path d="M15 3h6v6h-3a3 3 0 1 0 0 6h3v6h-6v-3a3 3 0 1 0-6 0v3H3v-6h3a3 3 0 1 0 0-6H3V3h6v3a3 3 0 1 0 6 0z"/>
+  </g>
+</svg>
