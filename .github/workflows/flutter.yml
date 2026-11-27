@@ -142,7 +142,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Archive private Dart obfuscation symbols
+      - name: Preserve Android R8 mapping for crash deobfuscation
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAPPING_FILE="build/app/outputs/mapping/release/mapping.txt"
+          if [ ! -s "$MAPPING_FILE" ]; then
+            echo "Expected R8 mapping file was not produced: $MAPPING_FILE"
+            exit 1
+          fi
+          mkdir -p build/symbols/android
+          cp "$MAPPING_FILE" build/symbols/android/mapping.txt
+
+      - name: Archive private Dart and Android obfuscation symbols
         uses: actions/upload-artifact@v4
         with:
           name: jigsaw-puzzle-private-obfuscation-symbols
