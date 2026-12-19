@@ -1,6 +1,6 @@
 # Jigsaw Puzzle
 
-A free, offline-first Flutter jigsaw puzzle game for Android and iOS. Turn personal photos or original built-in artwork into a puzzle, then put the pieces back together.
+Was stuck in a 3hr meeting discussing nothing important. Then realized I needed a game that would get me past that. Developed my own 😁
 
 ## Features
 
